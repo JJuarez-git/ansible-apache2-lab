@@ -1,0 +1,65 @@
+---
+- name: Automatizacion servidor web Apache
+  hosts: webservers
+  tasks:
+    - name: Paquetes del sistema actualizados
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+
+    - name: Instalar servidor Apache
+      ansible.builtin.apt:
+        name: apache2
+        state: present
+
+    - name: Arrancar Apache
+      ansible.builtin.service:
+        name: apache2
+        state: started
+
+    - name: Copiar archivo de configuración de Apache
+      ansible.builtin.copy:
+        src: ./templates/my-web.conf
+        dest: /etc/apache2/sites-available/my-web.conf
+        owner: root
+        mode: u=rw,g=r,o=r
+      notify:
+        - Reiniciar Apache
+
+    - name: Desactivar VirtualHost por defecto de Apache
+      ansible.builtin.command: 
+        cmd: a2dissite 000-default
+
+    - name: Activar VirtualHost propio en Apache
+      ansible.builtin.command: 
+        cmd: a2ensite my-web
+
+    - name: Crear directorio si no existe para el HTML
+      ansible.builtin.file:
+        path: /var/www/html
+        state: directory
+        mode: '0755'
+
+    - name: Copiar archivo HTML de la web
+      ansible.builtin.copy:
+        src: ./html/index.html
+        dest: /var/www/html/index.html
+        owner: root
+        mode: u=rw,g=r,o=r
+
+    - name: Verificar que Apache esta corriendo
+      ansible.builtin.service:
+        name: apache2
+        state: started 
+        
+    - name: Verificar que la web esta disponible
+      ansible.builtin.uri:
+        url: http://localhost
+        return_content: yes
+        status_code: 200
+
+  handlers:
+    - name: Reiniciar Apache
+      ansible.builtin.service:
+        name: apache2
+        state: reloaded
